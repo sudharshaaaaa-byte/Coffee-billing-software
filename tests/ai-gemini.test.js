@@ -15,7 +15,7 @@ const ok = (text, extra = {}) => ({ candidates: [{ content: { role: 'model', par
 
 before(async () => {
   process.env.GEMINI_API_KEY = 'test-key-not-real';
-  process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+  process.env.GEMINI_MODEL = 'gemini-3.5-flash';
   server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
@@ -44,13 +44,13 @@ const messages = [
 test('sends the key in a header, the model in the path, rules as systemInstruction', async () => {
   behaviour = reply(200, ok('A Latte costs ₹170.00.'));
   assert.equal(await generateReply(messages, { baseUrl }), 'A Latte costs ₹170.00.');
-  assert.match(last.url, /\/models\/gemini-2\.5-flash:generateContent$/);
+  assert.match(last.url, /\/models\/gemini-3\.5-flash:generateContent$/);
   assert.equal(last.key, 'test-key-not-real');
   assert.doesNotMatch(last.url, /key=/); // never in the URL, where it could end up in logs
   assert.equal(last.body.systemInstruction.parts[0].text, 'RULES + SHOP DATA');
   assert.deepEqual(last.body.contents.map((c) => c.role), ['user', 'model', 'user']);
   assert.equal(last.body.generationConfig.temperature, 0.2);
-  assert.deepEqual(last.body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+  assert.deepEqual(last.body.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' });
 });
 
 const expectError = async (status, pattern, opts = {}) => {

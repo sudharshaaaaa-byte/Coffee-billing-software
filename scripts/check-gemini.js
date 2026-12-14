@@ -23,9 +23,9 @@ const model = geminiModel();
 console.log(`Model: ${model}\n`);
 
 // 1. Key works and the model exists
+const flash = [];
 try {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const flash = [];
   for await (const m of await ai.models.list({ config: { pageSize: 100 } })) {
     const id = m.name.replace('models/', '');
     if (/flash/.test(id) && m.supportedActions?.includes('generateContent')) flash.push(id);
@@ -42,7 +42,24 @@ try {
   const r = await generateReply([{ role: 'system', content: 'Reply with exactly the word CONNECTED.' }, { role: 'user', content: 'ping' }]);
   pass(`Generation works in ${Date.now() - t} ms (reply: ${r})`);
 } catch (e) {
-  failAndExit(`Generation failed: ${e.message}`);
+  console.log(`FAIL  Generation with ${model} failed: ${e.message}`);
+  // Try the other text Flash models so you know what to put in GEMINI_MODEL.
+  const candidates = flash.filter((id) => id !== model && !/image|preview|omni|tts|audio|live/.test(id));
+  if (candidates.length) console.log('\nTrying the other Flash models your key lists:');
+  const working = [];
+  for (const id of candidates) {
+    process.env.GEMINI_MODEL = id;
+    try {
+      const t = Date.now();
+      await generateReply([{ role: 'system', content: 'Reply with exactly the word CONNECTED.' }, { role: 'user', content: 'ping' }]);
+      console.log(`  works: ${id} (${Date.now() - t} ms)`);
+      working.push(id);
+    } catch (err) {
+      console.log(`  fails: ${id} (${err.message})`);
+    }
+  }
+  if (working.length) console.log(`\nSet GEMINI_MODEL=${working.find((id) => !/lite/.test(id)) ?? working[0]} in .env and run npm run check:ai again.`);
+  process.exit(1);
 }
 
 // 3. Full assistant pipeline against your database

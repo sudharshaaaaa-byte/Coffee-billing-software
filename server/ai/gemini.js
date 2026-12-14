@@ -3,7 +3,8 @@
 import { GoogleGenAI, ApiError } from '@google/genai';
 import { HttpError } from '../lib/http.js';
 
-export const DEFAULT_MODEL = 'gemini-2.5-flash';
+// gemini-2.5-flash is closed to new Google AI Studio users, so default to a current Flash model.
+export const DEFAULT_MODEL = 'gemini-3.5-flash';
 const TIMEOUT_MS = 20_000; // whole call, retries included
 const ATTEMPT_TIMEOUT_MS = 15_000;
 

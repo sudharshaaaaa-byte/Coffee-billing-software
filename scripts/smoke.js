@@ -39,8 +39,14 @@ console.log(`Checking ${base}\n`);
 try {
   // Server configuration (booleans only)
   const health = await get('/api/health');
-  const cfg = health.json?.data?.config ?? {};
-  check(health.status === 200, 'API is up', `status ${health.status}`);
+  const cfg = health.json?.data?.config;
+  if (health.status !== 200 || !cfg) {
+    console.log(`FAIL  No CoffeeShop POS found at ${base} (status ${health.status}).`);
+    console.log('      Check the address: open your project in Vercel and copy the URL under Domains.');
+    console.log('      If the address is right, open the latest deployment in Vercel and check its build log.');
+    process.exit(1);
+  }
+  pass('API is up');
   check(cfg.database, 'MONGODB_URI is set on Vercel');
   check(cfg.auth, 'JWT_SECRET is set (32+ characters)');
   check(cfg.ai, 'GEMINI_API_KEY is set');
@@ -53,8 +59,10 @@ try {
   let bundle = '';
   for (const s of scripts) bundle += (await get(s)).text;
   check(scripts.length > 0, 'Front-end bundle loads');
-  const leaked = ['MONGODB_URI', 'JWT_SECRET', 'GEMINI_API_KEY', 'mongodb+srv://', 'generativelanguage.googleapis.com'].filter((s) => bundle.includes(s));
-  check(!leaked.length, 'No secrets or server settings in browser code', leaked.join(', '));
+  if (scripts.length) {
+    const leaked = ['MONGODB_URI', 'JWT_SECRET', 'GEMINI_API_KEY', 'mongodb+srv://', 'generativelanguage.googleapis.com'].filter((s) => bundle.includes(s));
+    check(!leaked.length, 'No secrets or server settings in browser code', leaked.join(', '));
+  }
 
   // Auth
   check((await get('/api/products')).status === 401, 'API refuses requests without sign-in');

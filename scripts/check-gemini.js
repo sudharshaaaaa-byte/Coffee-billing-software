@@ -1,0 +1,68 @@
+// Live check of the Gemini integration, using the key in your local .env:
+//   npm run check:ai
+// 1. lists the Flash models your key can use, 2. sends a test prompt, 3. asks the real assistant
+// two questions against your MongoDB data (one shop question, one off-topic). Read-only.
+// Never prints the key.
+try {
+  process.loadEnvFile('.env');
+} catch {
+  console.error('No .env file found. Run this from the project folder.');
+  process.exit(1);
+}
+const { GoogleGenAI } = await import('@google/genai');
+const { generateReply, geminiModel } = await import('../server/ai/gemini.js');
+
+const pass = (msg) => console.log(`PASS  ${msg}`);
+const failAndExit = (msg) => {
+  console.log(`FAIL  ${msg}`);
+  process.exit(1);
+};
+
+if (!process.env.GEMINI_API_KEY) failAndExit('GEMINI_API_KEY is empty in .env');
+const model = geminiModel();
+console.log(`Model: ${model}\n`);
+
+// 1. Key works and the model exists
+try {
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const flash = [];
+  for await (const m of await ai.models.list({ config: { pageSize: 100 } })) {
+    const id = m.name.replace('models/', '');
+    if (/flash/.test(id) && m.supportedActions?.includes('generateContent')) flash.push(id);
+  }
+  pass(`API key accepted. Flash models available: ${flash.join(', ') || '(none)'}`);
+  if (!flash.includes(model)) console.log(`WARN  ${model} is not in that list; set GEMINI_MODEL to one of them`);
+} catch (e) {
+  failAndExit(`Could not list models (${e.status ?? ''} ${String(e.message).slice(0, 120)})`);
+}
+
+// 2. Plain generation through the app's client (timeouts and error mapping included)
+try {
+  const t = Date.now();
+  const r = await generateReply([{ role: 'system', content: 'Reply with exactly the word CONNECTED.' }, { role: 'user', content: 'ping' }]);
+  pass(`Generation works in ${Date.now() - t} ms (reply: ${r})`);
+} catch (e) {
+  failAndExit(`Generation failed: ${e.message}`);
+}
+
+// 3. Full assistant pipeline against your database
+if (!process.env.MONGODB_URI) {
+  console.log('SKIP  assistant questions (MONGODB_URI not set)');
+  process.exit(0);
+}
+const { connectDB } = await import('../server/lib/db.js');
+const { answer } = await import('../server/services/aiService.js');
+const { default: mongoose } = await import('mongoose');
+try {
+  await connectDB();
+  for (const q of ["What are today's total sales?", 'What is the price of Cappuccino?', 'Which products are low in stock?', 'Who is the Prime Minister?']) {
+    const t = Date.now();
+    const r = await answer({ messages: [{ role: 'user', content: q }] });
+    console.log(`\nQ: ${q}\n[${r.type}, ${Date.now() - t} ms] ${r.reply}`);
+  }
+  console.log('\nPASS  Assistant answered from shop data. Compare the figures with the Dashboard.');
+} catch (e) {
+  failAndExit(`Assistant check failed: ${e.message}`);
+} finally {
+  await mongoose.disconnect();
+}

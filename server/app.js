@@ -7,6 +7,7 @@ import { registerProductRoutes } from './routes/products.js';
 import { registerOrderRoutes } from './routes/orders.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerReportRoutes } from './routes/reports.js';
+import { registerAiRoutes } from './routes/ai.js';
 
 const router = createRouter();
 registerHealthRoutes(router);
@@ -15,6 +16,7 @@ registerProductRoutes(router);
 registerOrderRoutes(router);
 registerSettingsRoutes(router);
 registerReportRoutes(router);
+registerAiRoutes(router);
 
 const NO_DB = new Set(['/health']);
 

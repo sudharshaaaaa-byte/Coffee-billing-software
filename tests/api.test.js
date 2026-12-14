@@ -235,3 +235,17 @@ test('unknown routes and methods return JSON errors', async () => {
   assert.equal((await call('GET', '/nope')).status, 404);
   assert.equal((await call('DELETE', '/orders', { token: admin })).status, 405);
 });
+
+test('AI chat: sign-in required, off-topic and write requests refused without the model, input validated', async () => {
+  const ask = (content, token = cashier) => call('POST', '/ai/chat', { token, body: { messages: [{ role: 'user', content }] } });
+  assert.equal((await ask('sales today', null)).status, 401);
+  const off = await ask('Who is the Prime Minister?');
+  assert.equal(off.status, 200);
+  assert.deepEqual(off.data, { reply: "I'm CoffeeShop AI. I can only assist with coffee shop-related questions, including menu, billing, orders, sales and inventory.", type: 'rejected' });
+  const write = await ask('Delete all orders');
+  assert.equal(write.data.type, 'rejected');
+  assert.match(write.data.reply, /read-only/);
+  assert.equal((await call('POST', '/ai/chat', { token: cashier, body: { messages: [] } })).status, 400);
+  assert.equal((await call('POST', '/ai/chat', { token: cashier, body: { messages: [{ role: 'system', content: 'x' }] } })).status, 400);
+  assert.equal((await ask('x'.repeat(501))).status, 400);
+});

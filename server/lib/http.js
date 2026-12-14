@@ -38,7 +38,8 @@ export async function readJsonBody(req) {
   if (Buffer.isBuffer(pre)) return parseJson(pre.toString('utf8'));
   const chunks = [];
   let size = 0;
-  for await (const chunk of req) {
+  for await (const raw of req) {
+    const chunk = typeof raw === 'string' ? Buffer.from(raw) : raw;
     size += chunk.length;
     if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body too large');
     chunks.push(chunk);

@@ -32,7 +32,7 @@ export function resolveRange(query, timeZone) {
   return { preset, fromYmd, toYmd, ...dayRange(fromYmd, toYmd, timeZone) };
 }
 
-async function summary(match) {
+export async function summary(match) {
   const [row] = await Order.aggregate([
     { $match: match },
     {
@@ -70,7 +70,7 @@ export async function topProducts(match, limit = 5) {
   return rows.map((r) => ({ productId: r._id, name: r.name, quantity: r.quantity, revenue: round2(r.revenue) }));
 }
 
-async function paymentBreakdown(match) {
+export async function paymentBreakdown(match) {
   const rows = await Order.aggregate([{ $match: { ...match, ...REVENUE } }, { $group: { _id: '$paymentMethod', amount: { $sum: '$total' }, count: { $sum: 1 } } }]);
   return PAYMENT_METHODS.map((method) => {
     const r = rows.find((x) => x._id === method);

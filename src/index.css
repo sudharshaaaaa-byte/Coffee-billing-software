@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Warm neutral surfaces */
+  --color-cream-50: #fdfbf8;
+  --color-cream-100: #f8f4ee;
+  --color-cream-200: #efe7dc;
+  --color-cream-300: #e2d6c6;
+
+  /* Brand accent (orange) */
+  --color-brand-50: #fff4eb;
+  --color-brand-100: #ffe4cc;
+  --color-brand-500: #f07a1f;
+  --color-brand-600: #ea6a12;
+  --color-brand-700: #c2530c;
+
+  /* Coffee browns for text and depth */
+  --color-roast-400: #a08670;
+  --color-roast-500: #7d6450;
+  --color-roast-700: #4a3527;
+  --color-roast-900: #2b1d14;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-cream-100 text-roast-900 antialiased;
+}

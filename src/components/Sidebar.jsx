@@ -2,6 +2,8 @@ import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { NAV_ITEMS } from '../lib/nav.js';
 import Logo from './Logo.jsx';
+import { useSettings } from '../context/settings.js';
+import { useAuth } from '../context/auth.js';
 
 function NavList({ onNavigate }) {
   return (
@@ -27,10 +29,12 @@ function NavList({ onNavigate }) {
 }
 
 function ShopFooter() {
+  const { settings } = useSettings();
+  const { user } = useAuth();
   return (
     <div className="m-3 rounded-lg bg-cream-100 px-3 py-3 text-xs text-roast-500">
-      <p className="font-semibold text-roast-700">Brew &amp; Bean Café</p>
-      <p>Main counter · Register 1</p>
+      <p className="truncate font-semibold text-roast-700">{settings?.shopName ?? '…'}</p>
+      <p className="truncate">Signed in as {user?.name} · <span className="capitalize">{user?.role}</span></p>
     </div>
   );
 }

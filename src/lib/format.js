@@ -15,3 +15,9 @@ export const startOfDay = (d = new Date()) => {
   x.setHours(0, 0, 0, 0);
   return x;
 };
+
+// 'YYYY-MM-DD' (a shop-calendar day from the API) to a short label such as '14 Dec'.
+export const dayLabel = (ymd) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};

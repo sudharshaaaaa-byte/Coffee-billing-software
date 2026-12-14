@@ -36,7 +36,7 @@ export default function Receipt({ order, settings }) {
         <Line label="Invoice" value={<span className="font-medium text-roast-900">{order.orderNumber}</span>} />
         <Line label="Date" value={`${formatDate(order.createdAt)}, ${formatTime(order.createdAt)}`} />
         {order.orderType && <Line label="Order type" value={order.orderType} />}
-        {order.createdBy && <Line label="Cashier" value={order.createdBy} />}
+        {order.createdBy?.name && <Line label="Cashier" value={order.createdBy.name} />}
       </div>
 
       <div className="my-3 border-t border-dashed border-cream-300" />

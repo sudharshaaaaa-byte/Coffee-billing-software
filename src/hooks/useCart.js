@@ -32,6 +32,23 @@ export function useCart({ taxPercentage }) {
     );
   }, []);
 
+  // After the menu reloads, point cart lines at fresh product data; drop or cap what changed.
+  const syncProducts = useCallback((products) => {
+    const byId = new Map(products.map((p) => [p._id, p]));
+    const removed = [];
+    setLines((prev) =>
+      prev.flatMap((l) => {
+        const fresh = byId.get(l.product._id);
+        if (!fresh || !fresh.availability || fresh.stockQuantity <= 0) {
+          removed.push(l.product.name);
+          return [];
+        }
+        return [{ product: fresh, quantity: Math.min(l.quantity, fresh.stockQuantity) }];
+      }),
+    );
+    return removed;
+  }, []);
+
   const remove = useCallback((id) => setLines((prev) => prev.filter((l) => l.product._id !== id)), []);
   const clear = useCallback(() => {
     setLines([]);
@@ -43,5 +60,5 @@ export function useCart({ taxPercentage }) {
     [lines, discountType, discountValue, taxPercentage],
   );
 
-  return { lines, add, setQuantity, remove, clear, qtyOf, bill, discountType, setDiscountType, discountValue, setDiscountValue, setLines };
+  return { lines, add, setQuantity, remove, clear, qtyOf, bill, syncProducts, discountType, setDiscountType, discountValue, setDiscountValue, setLines };
 }

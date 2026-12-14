@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ShoppingCart, SearchX } from 'lucide-react';
+import { ShoppingCart, SearchX, RefreshCw } from 'lucide-react';
 import SearchInput from '../components/ui/SearchInput.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
+import Toast from '../components/ui/Toast.jsx';
+import { Loading, ErrorState } from '../components/ui/States.jsx';
 import ProductCard from '../components/billing/ProductCard.jsx';
 import CartPanel from '../components/billing/CartPanel.jsx';
 import CheckoutModal from '../components/billing/CheckoutModal.jsx';
@@ -9,37 +11,43 @@ import HeldOrdersModal from '../components/billing/HeldOrdersModal.jsx';
 import ReceiptModal from '../components/receipt/ReceiptModal.jsx';
 import { useCart } from '../hooks/useCart.js';
 import { useHeldOrders } from '../hooks/useHeldOrders.js';
-import { createOrderLocal } from '../data/localCheckout.js';
-import { CATEGORIES, SAMPLE_PRODUCTS, SAMPLE_SETTINGS } from '../data/sample.js';
+import { useApi } from '../hooks/useApi.js';
+import { useToast } from '../hooks/useToast.js';
+import { useSettings } from '../context/settings.js';
+import { api } from '../lib/api.js';
 import { formatINR } from '../lib/format.js';
+import { CATEGORIES } from '../../shared/constants.js';
 
 export default function Billing() {
+  const { settings } = useSettings();
+  const { data: products, error, loading, reload } = useApi('/products');
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
   const [orderType, setOrderType] = useState('Dine In');
   const [cartOpen, setCartOpen] = useState(false);
-  const [notice, setNotice] = useState(null);
-  const cart = useCart({ taxPercentage: SAMPLE_SETTINGS.taxPercentage });
+  const { toast, show } = useToast();
+  const cart = useCart({ taxPercentage: settings?.taxPercentage ?? 0 });
   const { held, hold, remove: removeHeld } = useHeldOrders();
   const [heldOpen, setHeldOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
-  const [catalogVersion, setCatalogVersion] = useState(0); // bumps after stock changes
+  const { syncProducts } = cart;
 
+  // Keep the cart in step with the latest prices and stock whenever the menu reloads.
   useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 2500);
-    return () => clearTimeout(t);
-  }, [notice]);
+    if (!products) return;
+    const removed = syncProducts(products);
+    if (removed.length) show(`Removed from cart (no longer available): ${removed.join(', ')}`, 'error');
+  }, [products, syncProducts, show]);
 
-  const products = useMemo(() => {
+  const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SAMPLE_PRODUCTS.filter((p) => (category === 'All' || p.category === category) && (!q || p.name.toLowerCase().includes(q)));
-  }, [category, query, catalogVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+    return (products ?? []).filter((p) => (category === 'All' || p.category === category) && (!q || p.name.toLowerCase().includes(q)));
+  }, [products, category, query]);
 
   const handleAdd = (p) => {
     const err = cart.add(p);
-    if (err) setNotice(err);
+    if (err) show(err, 'error');
   };
 
   const holdCurrent = () => {
@@ -56,7 +64,7 @@ export default function Billing() {
     });
     cart.clear();
     setCartOpen(false);
-    setNotice(`Order parked as Hold ${n}`);
+    show(`Order parked as Hold ${n}`);
   };
 
   const resume = (entry) => {
@@ -64,9 +72,9 @@ export default function Billing() {
     const dropped = [];
     const lines = [];
     for (const { productId, quantity } of entry.lines) {
-      const product = SAMPLE_PRODUCTS.find((p) => p._id === productId);
+      const product = products?.find((p) => p._id === productId);
       if (!product || !product.availability || product.stockQuantity <= 0) {
-        dropped.push(product?.name ?? 'A removed product');
+        dropped.push(product?.name ?? 'a removed product');
         continue;
       }
       lines.push({ product, quantity: Math.min(quantity, product.stockQuantity) });
@@ -77,23 +85,32 @@ export default function Billing() {
     setOrderType(entry.orderType ?? 'Dine In');
     removeHeld(entry.id);
     setHeldOpen(false);
-    setNotice(dropped.length ? `Resumed. Removed unavailable: ${dropped.join(', ')}` : `${entry.label} resumed`);
+    show(dropped.length ? `Resumed. Removed unavailable: ${dropped.join(', ')}` : `${entry.label} resumed`);
   };
 
+  // The server recomputes every amount from database prices; the cart total is only a preview.
   const confirmCheckout = async ({ idempotencyKey, payment }) => {
-    const order = await createOrderLocal({
-      idempotencyKey,
-      items: cart.lines.map((l) => ({ productId: l.product._id, quantity: l.quantity })),
-      discountType: cart.discountType,
-      discountValue: cart.discountValue,
-      orderType,
-      payment,
-    });
-    cart.clear();
-    setCheckoutOpen(false);
-    setCartOpen(false);
-    setCatalogVersion((v) => v + 1);
-    setReceipt(order);
+    try {
+      const order = await api('/orders', {
+        method: 'POST',
+        body: {
+          idempotencyKey,
+          items: cart.lines.map((l) => ({ productId: l.product._id, quantity: l.quantity })),
+          discountType: cart.discountType,
+          discountValue: cart.discountValue === '' ? 0 : Number(cart.discountValue),
+          orderType,
+          payment: { method: payment.method, amountReceived: payment.method === 'Cash' ? payment.amountReceived : undefined, reference: payment.reference || undefined },
+        },
+      });
+      cart.clear();
+      setCheckoutOpen(false);
+      setCartOpen(false);
+      setReceipt(order);
+      reload();
+    } catch (err) {
+      if (err.status === 409) reload(); // stock or availability changed: refresh the menu and cart
+      throw err;
+    }
   };
 
   const cartPanel = (
@@ -102,7 +119,7 @@ export default function Billing() {
       orderType={orderType}
       setOrderType={setOrderType}
       onHold={holdCurrent}
-      onCheckout={() => setCheckoutOpen(true)}
+      onCheckout={() => (settings ? setCheckoutOpen(true) : show('Shop settings are still loading. Try again in a moment', 'error'))}
       heldCount={held.length}
       onShowHeld={() => setHeldOpen(true)}
     />
@@ -112,7 +129,12 @@ export default function Billing() {
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="space-y-3 border-b border-cream-200 bg-cream-100 px-4 pt-4 pb-3 lg:px-6">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search products…" className="max-w-md" />
+          <div className="flex items-center gap-2">
+            <SearchInput value={query} onChange={setQuery} placeholder="Search products…" className="max-w-md flex-1" />
+            <button onClick={reload} disabled={loading} className="grid size-10 place-items-center rounded-lg border border-cream-300 bg-white text-roast-500 hover:text-roast-900 disabled:opacity-50" aria-label="Refresh menu" title="Refresh menu">
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {['All', ...CATEGORIES].map((c) => (
               <button
@@ -129,11 +151,15 @@ export default function Billing() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 pb-24 lg:p-6 lg:pb-6">
-          {products.length === 0 ? (
-            <EmptyState icon={SearchX} title="No products found" message="Try another search or category." />
+          {error && !products ? (
+            <ErrorState error={error} onRetry={reload} />
+          ) : !products ? (
+            <Loading label="Loading menu…" />
+          ) : visible.length === 0 ? (
+            <EmptyState icon={SearchX} title={products.length ? 'No products found' : 'The menu is empty'} message={products.length ? 'Try another search or category.' : 'Add products on the Products page.'} />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-              {products.map((p) => (
+              {visible.map((p) => (
                 <ProductCard key={p._id} product={p} inCart={cart.qtyOf(p._id)} onAdd={handleAdd} />
               ))}
             </div>
@@ -141,10 +167,8 @@ export default function Billing() {
         </div>
       </div>
 
-      {/* Desktop / tablet landscape cart */}
       <aside className="hidden w-[380px] shrink-0 border-l border-cream-200 bg-white lg:block">{cartPanel}</aside>
 
-      {/* Mobile cart bar + sheet */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-cream-200 bg-white p-3 lg:hidden">
         <button onClick={() => setCartOpen(true)} className="flex h-12 w-full items-center justify-between rounded-lg bg-brand-600 px-4 text-sm font-medium text-white">
           <span className="flex items-center gap-2">
@@ -165,13 +189,8 @@ export default function Billing() {
 
       {checkoutOpen && <CheckoutModal open bill={cart.bill} onClose={() => setCheckoutOpen(false)} onConfirm={confirmCheckout} />}
       <HeldOrdersModal open={heldOpen} held={held} onClose={() => setHeldOpen(false)} onResume={resume} onDiscard={removeHeld} />
-      <ReceiptModal order={receipt} settings={SAMPLE_SETTINGS} justPaid onClose={() => setReceipt(null)} onNewOrder={() => setReceipt(null)} />
-
-      {notice && (
-        <div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-roast-900 px-4 py-2.5 text-sm text-white shadow-lg lg:bottom-6">
-          {notice}
-        </div>
-      )}
+      <ReceiptModal order={receipt} settings={settings} justPaid onClose={() => setReceipt(null)} onNewOrder={() => setReceipt(null)} />
+      <Toast toast={toast} className="bottom-20 lg:bottom-6" />
     </div>
   );
 }

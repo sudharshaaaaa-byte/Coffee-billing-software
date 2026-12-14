@@ -127,7 +127,7 @@ function draw(doc, order, settings, logo) {
   pair('Invoice', order.orderNumber, { gap: 3.8 });
   pair('Date', `${formatDate(order.createdAt)}, ${formatTime(order.createdAt)}`, { gap: 3.8 });
   if (order.orderType) pair('Order type', order.orderType, { gap: 3.8 });
-  if (order.createdBy) pair('Cashier', order.createdBy, { gap: 3.8 });
+  if (order.createdBy?.name) pair('Cashier', order.createdBy.name, { gap: 3.8 });
   y += 0.6;
   dashed();
 

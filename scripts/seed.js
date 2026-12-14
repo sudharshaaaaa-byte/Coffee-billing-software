@@ -16,7 +16,7 @@ import { Settings } from '../server/models/Settings.js';
 import { Counter } from '../server/models/Counter.js';
 import { zonedYmd } from '../server/lib/time.js';
 import { computeBill } from '../shared/billing.js';
-import { SAMPLE_PRODUCTS, SAMPLE_SETTINGS } from '../src/data/sample.js';
+import { SEED_PRODUCTS, SEED_SETTINGS } from './seed-data.js';
 
 try {
   process.loadEnvFile?.('.env');
@@ -34,15 +34,15 @@ function rng(seed) {
 
 async function seedSettings() {
   if (await Settings.exists({ key: 'shop' })) return log('settings: already present');
-  const { shopName, logo, address, phone, gstin, currency, taxPercentage, receiptFooter } = SAMPLE_SETTINGS;
+  const { shopName, logo, address, phone, gstin, currency, taxPercentage, receiptFooter } = SEED_SETTINGS;
   await Settings.create({ key: 'shop', shopName, logo, address, phone, gstin, currency, taxPercentage, receiptFooter, timezone: 'Asia/Kolkata' });
   log('settings: created');
 }
 
 async function seedProducts() {
   if ((await Product.estimatedDocumentCount()) > 0) return log('products: already present');
-  await Product.create(SAMPLE_PRODUCTS.map(({ _id, ...p }) => p));
-  log(`products: created ${SAMPLE_PRODUCTS.length}`);
+  await Product.create(SEED_PRODUCTS);
+  log(`products: created ${SEED_PRODUCTS.length}`);
 }
 
 async function seedUsers() {

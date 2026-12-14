@@ -23,7 +23,7 @@ export default function ReceiptModal({ order, settings, onClose, onNewOrder, jus
 
   return (
     <Modal
-      open={!!order}
+      open={!!order && !!settings}
       onClose={onClose}
       title={justPaid ? 'Payment recorded' : `Receipt · ${order?.orderNumber ?? ''}`}
       footer={
@@ -38,7 +38,7 @@ export default function ReceiptModal({ order, settings, onClose, onNewOrder, jus
         </div>
       }
     >
-      {order && (
+      {order && settings && (
         <div className="space-y-4">
           {justPaid && (
             <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-emerald-800">

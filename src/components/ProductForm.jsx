@@ -3,7 +3,8 @@ import Modal from './ui/Modal.jsx';
 import Button from './ui/Button.jsx';
 import ProductImage from './ui/ProductImage.jsx';
 import { Field, Input, Select, Textarea, Toggle } from './ui/Field.jsx';
-import { CATEGORIES } from '../data/sample.js';
+import { CATEGORIES } from '../../shared/constants.js';
+import { InlineError } from './ui/States.jsx';
 import { validateProduct } from '../lib/validation.js';
 
 const EMPTY = { name: '', description: '', price: '', category: CATEGORIES[0], image: '', stockQuantity: '', availability: true };
@@ -12,14 +13,32 @@ const EMPTY = { name: '', description: '', price: '', category: CATEGORIES[0], i
 export default function ProductForm({ open, initial, onClose, onSave }) {
   const [form, setForm] = useState(() => (initial ? { ...EMPTY, ...initial, price: String(initial.price), stockQuantity: String(initial.stockQuantity) } : EMPTY));
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [serverError, setServerError] = useState(null);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const errs = validateProduct(form);
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    onSave({ ...form, name: form.name.trim(), description: form.description.trim(), image: form.image.trim(), price: Number(form.price), stockQuantity: Number(form.stockQuantity) });
+    setSaving(true);
+    setServerError(null);
+    try {
+      await onSave({
+        name: form.name.trim(),
+        description: form.description.trim(),
+        image: form.image.trim(),
+        category: form.category,
+        availability: form.availability,
+        price: Number(form.price),
+        stockQuantity: Number(form.stockQuantity),
+      });
+    } catch (err) {
+      setServerError(err.message);
+      setSaving(false);
+    }
   };
 
   return (
@@ -30,11 +49,12 @@ export default function ProductForm({ open, initial, onClose, onSave }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="product-form">{initial ? 'Save changes' : 'Add product'}</Button>
+          <Button type="submit" form="product-form" disabled={saving}>{saving ? 'Saving…' : initial ? 'Save changes' : 'Add product'}</Button>
         </>
       }
     >
       <form id="product-form" onSubmit={submit} className="space-y-4" noValidate>
+        <InlineError>{serverError}</InlineError>
         <div className="flex gap-4">
           <ProductImage src={form.image} alt="Preview" category={form.category} className="size-20 shrink-0 rounded-lg" />
           <Field label="Image URL" error={errors.image} hint="Paste a link to the product photo" className="flex-1">

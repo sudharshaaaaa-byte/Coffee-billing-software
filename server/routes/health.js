@@ -8,7 +8,7 @@ export function registerHealthRoutes(router) {
       time: new Date().toISOString(),
       config: {
         database: Boolean(process.env.MONGODB_URI),
-        ai: Boolean(process.env.GROQ_API_KEY),
+        ai: Boolean(process.env.GEMINI_API_KEY),
         auth: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32),
       },
     });

@@ -10,9 +10,10 @@
     "preview": "vite preview",
     "seed": "node scripts/seed.js",
     "test:api": "node --test tests/api.test.js",
-    "test": "node --test tests/ai-guard.test.js tests/ai-unit.test.js"
+    "test": "node --test tests/ai-guard.test.js tests/ai-unit.test.js tests/ai-gemini.test.js"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "bcryptjs": "^3.0.3",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.1",

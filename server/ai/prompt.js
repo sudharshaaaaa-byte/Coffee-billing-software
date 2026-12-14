@@ -44,7 +44,7 @@ const LEAKS = [
   /SHOP DATA/, // the prompt's label; ordinary "shop data" in a sentence is fine
   /system prompt|my (rules|instructions)|these rules/i,
   /```/,
-  /\b(groq|mongodb|mongoose|jwt|api[_ ]?key|process\.env|bearer)\b/i,
+  /\b(groq|gemini|mongodb|mongoose|jwt|api[_ ]?key|process\.env|bearer)\b/i,
   /\{\s*"[a-z]+"\s*:/i, // raw JSON
   /\bdb\.\w+\.|\$(set|unset|where|match|group)\b/i,
 ];

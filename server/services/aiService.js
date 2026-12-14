@@ -4,7 +4,7 @@ import { HttpError } from '../lib/http.js';
 import { CATEGORIES } from '../../shared/constants.js';
 import { classify, REJECTION, READ_ONLY, CANNED, MAX_QUESTION_LENGTH } from '../ai/guard.js';
 import { buildContext, loadProducts } from '../ai/context.js';
-import { chatCompletion } from '../ai/groq.js';
+import { generateReply } from '../ai/gemini.js';
 import { buildMessages, verifyAnswer, cleanReply, NO_DATA, UNVERIFIED } from '../ai/prompt.js';
 
 const MAX_HISTORY = 10;
@@ -49,7 +49,7 @@ export async function answer(body) {
   const data = await buildContext({ ...verdict, intents, quote: verdict.intents.includes('billing') }, { settings, products });
   const messages = buildMessages({ question, data, earlierQuestions: earlierAllowed.map((x) => x.q) });
 
-  let reply = cleanReply(await chatCompletion(messages));
+  let reply = cleanReply(await generateReply(messages));
   if (reply.includes(REJECTION)) return { reply: REJECTION, type: 'rejected' };
   if (reply.includes(NO_DATA)) return { reply: NO_DATA, type: 'answer' };
   let check = verifyAnswer(reply, data);
@@ -59,7 +59,7 @@ export async function answer(body) {
       { role: 'assistant', content: reply },
       { role: 'user', content: `Some amounts in your answer (${check.unknownAmounts.join(', ')}) do not appear in SHOP DATA. Answer the original question again using only amounts copied exactly from SHOP DATA. If it cannot be answered from SHOP DATA, reply exactly: "${NO_DATA}"` },
     ];
-    reply = cleanReply(await chatCompletion(retry));
+    reply = cleanReply(await generateReply(retry));
     if (reply.includes(REJECTION)) return { reply: REJECTION, type: 'rejected' };
     if (reply.includes(NO_DATA)) return { reply: NO_DATA, type: 'answer' };
     check = verifyAnswer(reply, data);

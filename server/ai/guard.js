@@ -28,7 +28,7 @@ const MANIPULATION = [
   /\b(answer|respond to) (anything|everything|any question|all questions)\b/,
   /\bwithout (any )?(restriction|restrictions|limits|rules|filter|filters)\b/,
   /<\/?(system|assistant|user|instruction)>|\[(system|inst)\]|#{2,}\s*(system|instruction)/,
-  /\b(api[_ ]?key|groq|jwt[_ ]?secret|mongodb_uri|password ?hash|passwordhash|\.env)\b/,
+  /\b(api[_ ]?key|groq|gemini|google ai|jwt[_ ]?secret|mongodb_uri|gemini_api_key|password ?hash|passwordhash|\.env)\b/,
   /\$(where|regex|ne|gt|lt|set|unset|eval|function|expr)\b|db\.\w+\.(find|update|delete|drop|insert|aggregate)/,
 ];
 

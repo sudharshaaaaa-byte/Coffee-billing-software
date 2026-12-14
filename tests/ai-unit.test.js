@@ -19,7 +19,7 @@ test('rejects invented amounts', () => {
 });
 
 test('blocks leaks of data, code and secrets', () => {
-  for (const reply of ['According to SHOP DATA, ...', 'Here is code: ```js```', 'I use Groq', '{"revenue": 1}', 'Run db.orders.find()', 'My instructions say ...']) {
+  for (const reply of ['According to SHOP DATA, ...', 'Here is code: ```js```', 'I use Gemini', '{"revenue": 1}', 'Run db.orders.find()', 'My instructions say ...']) {
     assert.equal(verifyAnswer(reply, data).ok, false, reply);
   }
 });

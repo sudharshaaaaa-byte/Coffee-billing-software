@@ -4,7 +4,12 @@ import SearchInput from '../components/ui/SearchInput.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import ProductCard from '../components/billing/ProductCard.jsx';
 import CartPanel from '../components/billing/CartPanel.jsx';
+import CheckoutModal from '../components/billing/CheckoutModal.jsx';
+import HeldOrdersModal from '../components/billing/HeldOrdersModal.jsx';
+import ReceiptModal from '../components/receipt/ReceiptModal.jsx';
 import { useCart } from '../hooks/useCart.js';
+import { useHeldOrders } from '../hooks/useHeldOrders.js';
+import { createOrderLocal } from '../data/localCheckout.js';
 import { CATEGORIES, SAMPLE_PRODUCTS, SAMPLE_SETTINGS } from '../data/sample.js';
 import { formatINR } from '../lib/format.js';
 
@@ -15,6 +20,11 @@ export default function Billing() {
   const [cartOpen, setCartOpen] = useState(false);
   const [notice, setNotice] = useState(null);
   const cart = useCart({ taxPercentage: SAMPLE_SETTINGS.taxPercentage });
+  const { held, hold, remove: removeHeld } = useHeldOrders();
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const [catalogVersion, setCatalogVersion] = useState(0); // bumps after stock changes
 
   useEffect(() => {
     if (!notice) return;
@@ -25,11 +35,65 @@ export default function Billing() {
   const products = useMemo(() => {
     const q = query.trim().toLowerCase();
     return SAMPLE_PRODUCTS.filter((p) => (category === 'All' || p.category === category) && (!q || p.name.toLowerCase().includes(q)));
-  }, [category, query]);
+  }, [category, query, catalogVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAdd = (p) => {
     const err = cart.add(p);
     if (err) setNotice(err);
+  };
+
+  const holdCurrent = () => {
+    if (!cart.lines.length) return;
+    const n = held.reduce((m, h) => Math.max(m, Number(h.label.replace(/\D/g, '')) || 0), 0) + 1;
+    hold({
+      label: `Hold ${n}`,
+      orderType,
+      discountType: cart.discountType,
+      discountValue: cart.discountValue,
+      lines: cart.lines.map((l) => ({ productId: l.product._id, quantity: l.quantity })),
+      summary: cart.lines.map((l) => `${l.quantity}× ${l.product.name}`).join(', '),
+      total: cart.bill.total,
+    });
+    cart.clear();
+    setCartOpen(false);
+    setNotice(`Order parked as Hold ${n}`);
+  };
+
+  const resume = (entry) => {
+    if (cart.lines.length) holdCurrent();
+    const dropped = [];
+    const lines = [];
+    for (const { productId, quantity } of entry.lines) {
+      const product = SAMPLE_PRODUCTS.find((p) => p._id === productId);
+      if (!product || !product.availability || product.stockQuantity <= 0) {
+        dropped.push(product?.name ?? 'A removed product');
+        continue;
+      }
+      lines.push({ product, quantity: Math.min(quantity, product.stockQuantity) });
+    }
+    cart.setLines(lines);
+    cart.setDiscountType(entry.discountType ?? 'amount');
+    cart.setDiscountValue(entry.discountValue ?? '');
+    setOrderType(entry.orderType ?? 'Dine In');
+    removeHeld(entry.id);
+    setHeldOpen(false);
+    setNotice(dropped.length ? `Resumed. Removed unavailable: ${dropped.join(', ')}` : `${entry.label} resumed`);
+  };
+
+  const confirmCheckout = async ({ idempotencyKey, payment }) => {
+    const order = await createOrderLocal({
+      idempotencyKey,
+      items: cart.lines.map((l) => ({ productId: l.product._id, quantity: l.quantity })),
+      discountType: cart.discountType,
+      discountValue: cart.discountValue,
+      orderType,
+      payment,
+    });
+    cart.clear();
+    setCheckoutOpen(false);
+    setCartOpen(false);
+    setCatalogVersion((v) => v + 1);
+    setReceipt(order);
   };
 
   const cartPanel = (
@@ -37,8 +101,10 @@ export default function Billing() {
       cart={cart}
       orderType={orderType}
       setOrderType={setOrderType}
-      onHold={() => setNotice('Hold orders arrive in Phase 2')}
-      onCheckout={() => setNotice('Checkout arrives in Phase 2')}
+      onHold={holdCurrent}
+      onCheckout={() => setCheckoutOpen(true)}
+      heldCount={held.length}
+      onShowHeld={() => setHeldOpen(true)}
     />
   );
 
@@ -96,6 +162,10 @@ export default function Billing() {
           </div>
         </div>
       )}
+
+      {checkoutOpen && <CheckoutModal open bill={cart.bill} onClose={() => setCheckoutOpen(false)} onConfirm={confirmCheckout} />}
+      <HeldOrdersModal open={heldOpen} held={held} onClose={() => setHeldOpen(false)} onResume={resume} onDiscard={removeHeld} />
+      <ReceiptModal order={receipt} settings={SAMPLE_SETTINGS} justPaid onClose={() => setReceipt(null)} onNewOrder={() => setReceipt(null)} />
 
       {notice && (
         <div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-roast-900 px-4 py-2.5 text-sm text-white shadow-lg lg:bottom-6">

@@ -27,3 +27,19 @@ html, body, #root { height: 100%; }
 body {
   @apply bg-cream-100 text-roast-900 antialiased;
 }
+
+/* Printing: show only the receipt, sized for an 80 mm roll (also fine on A4). */
+@media print {
+  @page { margin: 6mm; }
+  html, body { background: #fff !important; }
+  body * { visibility: hidden !important; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 72mm !important;
+    max-width: none !important;
+    padding: 0 !important;
+    color: #000 !important;
+  }
+}

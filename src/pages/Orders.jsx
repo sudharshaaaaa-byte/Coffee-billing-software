@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ClipboardList, Eye } from 'lucide-react';
+import { ClipboardList, Eye, ReceiptText } from 'lucide-react';
 import Card from '../components/ui/Card.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import SearchInput from '../components/ui/SearchInput.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import { Select, Input } from '../components/ui/Field.jsx';
-import { SAMPLE_ORDERS, ORDER_STATUSES } from '../data/sample.js';
+import Button from '../components/ui/Button.jsx';
+import ReceiptModal from '../components/receipt/ReceiptModal.jsx';
+import { SAMPLE_ORDERS, ORDER_STATUSES, SAMPLE_SETTINGS } from '../data/sample.js';
 import { formatINR, formatDate, formatTime, formatDateTime } from '../lib/format.js';
 
 const toInputDate = (d) => {
@@ -20,6 +22,7 @@ export default function Orders() {
   const [status, setStatus] = useState('All');
   const [date, setDate] = useState('');
   const [selected, setSelected] = useState(null);
+  const [receiptOrder, setReceiptOrder] = useState(null);
 
   const counts = useMemo(() => {
     const c = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0]));
@@ -131,7 +134,12 @@ export default function Orders() {
         )}
       </Card>
 
-      <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `Order ${selected.orderNumber}` : ''}>
+      <Modal
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected ? `Order ${selected.orderNumber}` : ''}
+        footer={selected && <Button variant="secondary" icon={ReceiptText} onClick={() => { setReceiptOrder(selected); setSelected(null); }}>View receipt</Button>}
+      >
         {selected && (
           <div className="space-y-4 text-sm">
             <div className="grid grid-cols-2 gap-3">
@@ -164,6 +172,7 @@ export default function Orders() {
           </div>
         )}
       </Modal>
+      <ReceiptModal order={receiptOrder} settings={SAMPLE_SETTINGS} onClose={() => setReceiptOrder(null)} />
     </div>
   );
 }

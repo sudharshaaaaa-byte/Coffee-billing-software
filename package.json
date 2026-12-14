@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "oxlint src server api",
-    "preview": "vite preview"
+    "lint": "oxlint src server api shared scripts",
+    "preview": "vite preview",
+    "seed": "node scripts/seed.js",
+    "test:api": "node --test tests/api.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

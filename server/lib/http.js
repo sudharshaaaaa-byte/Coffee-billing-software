@@ -27,8 +27,15 @@ const MAX_BODY_BYTES = 1_000_000;
 
 // Vercel pre-parses JSON into req.body; the dev server does not, so read the stream when needed.
 export async function readJsonBody(req) {
-  if (req.body !== undefined && req.body !== null && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') return parseJson(req.body);
+  let pre;
+  try {
+    pre = req.body; // on Vercel this getter parses lazily and throws on malformed JSON
+  } catch {
+    throw new HttpError(400, 'Invalid JSON body');
+  }
+  if (pre !== undefined && pre !== null && typeof pre === 'object' && !Buffer.isBuffer(pre)) return pre;
+  if (typeof pre === 'string') return parseJson(pre);
+  if (Buffer.isBuffer(pre)) return parseJson(pre.toString('utf8'));
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {

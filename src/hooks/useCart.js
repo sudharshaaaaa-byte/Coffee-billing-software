@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { computeBill } from '../lib/billing.js';
+import { computeBill } from '../../shared/billing.js';
 
 export function useCart({ taxPercentage }) {
   const [lines, setLines] = useState([]); // { product, quantity }

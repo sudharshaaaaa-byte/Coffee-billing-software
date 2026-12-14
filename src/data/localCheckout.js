@@ -1,7 +1,7 @@
 // TEMPORARY (Phase 2): records checkouts against the in-memory sample data.
 // Phase 4 replaces this with POST /api/orders, where the server recomputes every amount.
 import { SAMPLE_ORDERS, SAMPLE_PRODUCTS, SAMPLE_SETTINGS } from './sample.js';
-import { computeBill } from '../lib/billing.js';
+import { computeBill } from '../../shared/billing.js';
 
 const attempts = new Map(); // idempotencyKey -> Promise<order>: repeats share the first attempt
 

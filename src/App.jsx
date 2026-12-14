@@ -1,15 +1,24 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Placeholder from './pages/Placeholder.jsx';
-import { NAV_ITEMS } from './lib/nav.js';
+import Dashboard from './pages/Dashboard.jsx';
+import Billing from './pages/Billing.jsx';
+import Orders from './pages/Orders.jsx';
+import Products from './pages/Products.jsx';
+import Reports from './pages/Reports.jsx';
+import Assistant from './pages/Assistant.jsx';
+import Settings from './pages/Settings.jsx';
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {NAV_ITEMS.map(({ to, label }) => (
-          <Route key={to} path={to} element={<Placeholder name={label} />} />
-        ))}
+        <Route index element={<Dashboard />} />
+        <Route path="billing" element={<Billing />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="products" element={<Products />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="assistant" element={<Assistant />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

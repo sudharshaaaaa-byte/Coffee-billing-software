@@ -5,8 +5,9 @@ import { HttpError } from '../lib/http.js';
 
 // gemini-2.5-flash is closed to new Google AI Studio users, so default to a current Flash model.
 export const DEFAULT_MODEL = 'gemini-3.5-flash';
-const TIMEOUT_MS = 20_000; // whole call, retries included
-const ATTEMPT_TIMEOUT_MS = 15_000;
+// A first (cold) request measured ~13 s in live testing; later ones 1-2 s.
+const TIMEOUT_MS = 25_000; // whole call, retries included
+const ATTEMPT_TIMEOUT_MS = 20_000;
 
 export const isAiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
 export const geminiModel = () => (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();

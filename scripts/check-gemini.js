@@ -18,6 +18,14 @@ const failAndExit = (msg) => {
   process.exit(1);
 };
 
+// A run never ends silently: a watchdog reports a hang, and an unexpected exit says so.
+const watchdog = setTimeout(() => failAndExit('No result after 2 minutes. Check your internet connection and try again'), 120_000);
+let finished = false;
+process.on('exit', (code) => {
+  if (!finished && code === 0) console.log('FAIL  The check stopped before finishing (no error was reported)');
+});
+process.on('unhandledRejection', (e) => failAndExit(`Unexpected error: ${e?.message ?? e}`));
+
 if (!process.env.GEMINI_API_KEY) failAndExit('GEMINI_API_KEY is empty in .env');
 const model = geminiModel();
 console.log(`Model: ${model}\n`);
@@ -37,6 +45,7 @@ try {
 }
 
 // 2. Plain generation through the app's client (timeouts and error mapping included)
+console.log(`....  Sending a test prompt to ${model} (up to 25 seconds)`);
 try {
   const t = Date.now();
   const r = await generateReply([{ role: 'system', content: 'Reply with exactly the word CONNECTED.' }, { role: 'user', content: 'ping' }]);
@@ -44,6 +53,7 @@ try {
 } catch (e) {
   console.log(`FAIL  Generation with ${model} failed: ${e.message}`);
   // Try the other text Flash models so you know what to put in GEMINI_MODEL.
+  if (!/GEMINI_MODEL/.test(e.message)) process.exit(1); // not a model problem: other models won't help
   const candidates = flash.filter((id) => id !== model && !/image|preview|omni|tts|audio|live/.test(id));
   if (candidates.length) console.log('\nTrying the other Flash models your key lists:');
   const working = [];
@@ -65,12 +75,14 @@ try {
 // 3. Full assistant pipeline against your database
 if (!process.env.MONGODB_URI) {
   console.log('SKIP  assistant questions (MONGODB_URI not set)');
+  finished = true;
   process.exit(0);
 }
 const { connectDB } = await import('../server/lib/db.js');
 const { answer } = await import('../server/services/aiService.js');
 const { default: mongoose } = await import('mongoose');
 try {
+  console.log('....  Connecting to MongoDB and asking the assistant 4 questions');
   await connectDB();
   for (const q of ["What are today's total sales?", 'What is the price of Cappuccino?', 'Which products are low in stock?', 'Who is the Prime Minister?']) {
     const t = Date.now();
@@ -78,8 +90,10 @@ try {
     console.log(`\nQ: ${q}\n[${r.type}, ${Date.now() - t} ms] ${r.reply}`);
   }
   console.log('\nPASS  Assistant answered from shop data. Compare the figures with the Dashboard.');
+  finished = true;
 } catch (e) {
   failAndExit(`Assistant check failed: ${e.message}`);
 } finally {
+  clearTimeout(watchdog);
   await mongoose.disconnect();
 }
